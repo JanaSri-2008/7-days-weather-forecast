@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>7 Days Weather Forecast</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(135deg,#172554,#38bdf8);
+    margin: 0;
+    padding: 25px;
+    color: white;
+    text-align: center;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+}
+
+.search {
+    margin: 20px;
+}
+
+input {
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    width: 55%;
+}
+
+button {
+    padding: 13px 20px;
+    border: none;
+    border-radius: 10px;
+    background: #facc15;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.current {
+    background: rgba(255,255,255,0.2);
+    padding: 25px;
+    border-radius: 20px;
+    margin-bottom: 25px;
+}
+
+.icon {
+    font-size: 65px;
+}
+
+.temp {
+    font-size: 55px;
+    margin: 10px;
+}
+
+.details {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.detail {
+    background: rgba(255,255,255,0.2);
+    padding: 15px;
+    border-radius: 12px;
+    min-width: 120px;
+}
+
+.forecast {
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 12px;
+}
+
+.day {
+    background: white;
+    color: #172554;
+    padding: 15px 5px;
+    border-radius: 15px;
+}
+
+.day .icon {
+    font-size: 35px;
+}
+
+.day p {
+    font-size: 14px;
+}
+
+h2 {
+    margin-top: 25px;
+}
+
+@media(max-width:600px) {
+    .forecast {
+        grid-template-columns: repeat(2,1fr);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🌦️ Weather Dashboard</h1>
+<p>Explore Your City's 7 Days Weather</p>
+
+<div class="search">
+<input type="text" id="city"
+placeholder="Enter city name">
+
+<button onclick="getWeather()">Search</button>
+</div>
+
+<p id="message">Search a city to view weather</p>
+
+<div id="output" style="display:none">
+
+<div class="current">
+
+<h2 id="place"></h2>
+
+<div class="icon" id="mainIcon"></div>
+
+<div class="temp" id="temperature"></div>
+
+<h2 id="condition"></h2>
+
+<p id="feels"></p>
+
+<div class="details">
+
+<div class="detail">
+💧<p>Humidity</p>
+<b id="humidity"></b>
+</div>
+
+<div class="detail">
+💨<p>Wind Speed</p>
+<b id="wind"></b>
+</div>
+
+</div>
+</div>
+
+<h2>📅 7 Days Forecast</h2>
+
+<div class="forecast" id="days"></div>
+
+</div>
+</div>
+
+<script>
+
+function weatherInfo(code) {
+
+if(code === 0)
+return ["☀️","Sunny"];
+
+if(code <= 2)
+return ["🌤️","Partly Cloudy"];
+
+if(code === 3)
+return ["☁️","Cloudy"];
+
+if(code <= 48)
+return ["🌫️","Foggy"];
+
+if(code <= 57)
+return ["🌦️","Drizzle"];
+
+if(code <= 67)
+return ["🌧️","Rainy / Monsoon"];
+
+if(code <= 77)
+return ["❄️","Snowy"];
+
+if(code <= 82)
+return ["🌧️","Rain Showers"];
+
+if(code <= 86)
+return ["🌨️","Snow Showers"];
+
+return ["⛈️","Thunderstorm"];
+
+}
+
+async function getWeather() {
+
+let city = document.getElementById("city").value.trim();
+
+let message = document.getElementById("message");
+
+let output = document.getElementById("output");
+
+if(!city) {
+message.innerText = "Please enter a city name!";
+return;
+}
+
+message.innerText = "Loading weather...";
+output.style.display = "none";
+
+try {
+
+// CITY SEARCH API
+
+let geo = await fetch(
+"https://geocoding-api.open-meteo.com/v1/search?name="
++ encodeURIComponent(city) + "&count=1"
+);
+
+let geoData = await geo.json();
+
+if(!geoData.results) {
+message.innerText = "City not found!";
+return;
+}
+
+let place = geoData.results[0];
+
+// WEATHER API
+
+let url =
+`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
+
+let response = await fetch(url);
+
+let data = await response.json();
+
+let current = data.current;
+let daily = data.daily;
+
+// CURRENT WEATHER
+
+let info = weatherInfo(current.weather_code);
+
+document.getElementById("place").innerText =
+"📍 " + place.name + ", " + place.country;
+
+document.getElementById("mainIcon").innerText =
+info[0];
+
+document.getElementById("temperature").innerText =
+current.temperature_2m + "°C";
+
+document.getElementById("condition").innerText =
+info[1];
+
+document.getElementById("feels").innerText =
+"Feels Like " + current.apparent_temperature + "°C";
+
+document.getElementById("humidity").innerText =
+current.relative_humidity_2m + "%";
+
+document.getElementById("wind").innerText =
+current.wind_speed_10m + " km/h";
+
+// 7 DAYS FORECAST
+
+let forecast = "";
+
+for(let i = 0; i < 7; i++) {
+
+let date = new Date(daily.time[i] + "T12:00:00");
+
+let dayName = date.toLocaleDateString(
+"en-US",{weekday:"short"}
+);
+
+let weather = weatherInfo(daily.weather_code[i]);
+
+forecast += `
+<div class="day">
+
+<h3>${dayName}</h3>
+
+<div class="icon">${weather[0]}</div>
+
+<p><b>${weather[1]}</b></p>
+
+<p>⬆ ${daily.temperature_2m_max[i]}°C</p>
+
+<p>⬇ ${daily.temperature_2m_min[i]}°C</p>
+
+<p>🌧️ ${daily.precipitation_probability_max[i]}% rain chance</p>
+
+</div>
+`;
+
+}
+
+document.getElementById("days").innerHTML = forecast;
+
+output.style.display = "block";
+
+message.innerText = "Weather updated successfully!";
+
+}
+catch(error) {
+
+message.innerText =
+"Unable to fetch weather. Check your internet connection.";
+
+}
+
+}
+
+document.getElementById("city").addEventListener(
+"keydown", function(event) {
+if(event.key === "Enter") getWeather();
+});
+
+</script>
+
+</body>
+</html>
